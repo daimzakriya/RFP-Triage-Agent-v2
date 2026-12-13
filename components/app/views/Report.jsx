@@ -13,6 +13,26 @@ export default function Report({ r, tab, ctx }) {
   const scroller = useRef(null);
   const [q, setQ] = useState("");
   const open = ctx.evidence && ctx.evidence.id === r.id;
+  const [copying, setCopying] = useState(false);
+  const copySummary = async () => {
+    const lines = [
+      `RFP: ${r.title}`,
+      `Verdict: ${r.decision === "BID" ? "BID" : "NO BID"} (${r.fit}/10 fit)`,
+      `Submission Deadline: ${r.dates.find(d => d.kind === "proposal")?.date ?? "Not stated"}`,
+      "Key Dates:",
+      ...r.dates.map(d => `  - ${d.label}: ${d.date ?? "Not stated"} (p.${d.ev[0]?.page ?? "?"})`),
+      ...(r.dealBreakers.length ? ["Deal-breakers:"] : []),
+      ...r.dealBreakers.map(db => `  - ${db.text} (p.${db.ev[0]?.page ?? "?"})`)
+    ];
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      setCopying(true);
+      setTimeout(() => setCopying(false), 2000);
+    } catch {
+      ctx.notify("Could not copy to clipboard.", false);
+    }
+  };
+
   const tabs = TABS.filter((t) => !(t.id === "contract" && !r.terms.length) && !(t.id === "scoring" && !r.criteria.length && !r.submission.length && !r.award) && !(t.id === "fit" && r.degraded));
   const counts = { requirements: r.requirements.length, dates: r.dates.filter((x) => x.date).length, risks: r.dealBreakers.length, contract: r.terms.length };
   const setTab = (t) => { history.replaceState(null, "", `#report-${r.id}--${t}`); dispatchEvent(new HashChangeEvent("hashchange")); scroller.current?.scrollTo({ top: 0 }); };
@@ -49,6 +69,9 @@ export default function Report({ r, tab, ctx }) {
                 <EvidenceMap r={r} ctx={ctx} current={open ? (ctx.evidence.page ?? list[ctx.evidence.i]?.ev.page) : null} />
               </div>
               <div className="flex items-center gap-2">
+                <Button onClick={copySummary} variant={copying ? "primary" : "outline"} className={cn(copying && "bg-bid border-bid text-white")}>
+                  {copying ? <><Check size={15}/> Copied ✓</> : <><Copy size={15} /> Copy summary</>}
+                </Button>
                 <Button onClick={() => ctx.setEvidence(list.length ? { id: r.id, i: 0 } : { id: r.id, page: 1 })}><FileText size={15} />Open PDF</Button>
                 <Menu>
                   <MenuTrigger asChild><Button size="icon" aria-label="More actions"><MoreHorizontal size={16} /></Button></MenuTrigger>
